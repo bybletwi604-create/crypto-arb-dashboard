@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Crypto Arbitrage Signal Dashboard</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #0a0e1a;
+      color: #e2e8f0;
+      font-family: 'Courier New', monospace;
+      min-height: 100vh;
+      padding: 24px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 32px;
+      border-bottom: 1px solid #1e2d4a;
+      padding-bottom: 16px;
+    }
+
+    header h1 {
+      font-size: 1.4rem;
+      color: #38bdf8;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    #clock {
+      font-size: 0.85rem;
+      color: #64748b;
+    }
+
+    #status-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 28px;
+      font-size: 0.8rem;
+      color: #64748b;
+    }
+
+    #status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #22c55e;
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      margin-bottom: 32px;
+    }
+
+    .card {
+      background: #0f172a;
+      border: 1px solid #1e2d4a;
+      border-radius: 12px;
+      padding: 24px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, #38bdf8, #6366f1);
+    }
+
+    .card.signal-active {
+      border-color: #22c55e;
+      box-shadow: 0 0 24px rgba(34, 197, 94, 0.15);
+    }
+
+    .card.signal-active::before {
+      background: linear-gradient(90deg, #22c55e, #16a34a);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .asset-name {
+      font-size: 1.6rem;
+      font-weight: bold;
+      color: #f1f5f9;
+      letter-spacing: 2px;
+    }
+
+    .signal-badge {
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: bold;
+      letter-spacing: 1px;
+    }
+
+    .signal-badge.active {
+      background: rgba(34, 197, 94, 0.15);
+      color: #22c55e;
+      border: 1px solid #22c55e;
+    }
+
+    .signal-badge.inactive {
+      background: rgba(100, 116, 139, 0.15);
+      color: #64748b;
+      border: 1px solid #334155;
+    }
+
+    .price-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid #1e2d4a;
+    }
+
+    .price-row:last-of-type { border-bottom: none; }
+
+    .price-label {
+      font-size: 0.75rem;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .price-value {
+      font-size: 1rem;
+      color: #e2e8f0;
+      font-weight: bold;
+    }
+
+    .spread-section {
+      margin-top: 16px;
+      padding: 14px;
+      background: #0a0e1a;
+      border-radius: 8px;
+    }
+
+    .spread-row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 0.82rem;
+    }
+
+    .spread-label { color: #64748b; }
+
+    .spread-value { font-weight: bold; }
+
+    .spread-value.positive { color: #22c55e; }
+    .spread-value.negative { color: #ef4444; }
+    .spread-value.neutral  { color: #94a3b8; }
+
+    .net-profit {
+      margin-top: 12px;
+      padding: 10px;
+      border-radius: 6px;
+      text-align: center;
+      font-size: 0.9rem;
+      font-weight: bold;
+    }
+
+    .net-profit.positive {
+      background: rgba(34, 197, 94, 0.1);
+      color: #22c55e;
+      border: 1px solid rgba(34, 197, 94, 0.3);
+    }
+
+    .net-profit.negative {
+      background: rgba(239, 68, 68, 0.1);
+      color: #ef4444;
+      border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+
+    /* Signal Log */
+    #log-section {
+      background: #0f172a;
+      border: 1px solid #1e2d4a;
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    #log-section h2 {
+      font-size: 0.85rem;
+      color: #38bdf8;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+
+    #log-entries {
+      max-height: 200px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .log-entry {
+      font-size: 0.78rem;
+      padding: 6px 10px;
+      border-radius: 4px;
+      background: #0a0e1a;
+      color: #64748b;
+      border-left: 3px solid #1e2d4a;
+    }
+
+    .log-entry.signal {
+      color: #22c55e;
+      border-left-color: #22c55e;
+    }
+
+    #no-log {
+      font-size: 0.78rem;
+      color: #334155;
+      font-style: italic;
+    }
+
+    @media (max-width: 700px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>CRYPTO ARBITRAGE SIGNAL DASHBOARD</h1>
+  <div id="clock">--:--:--</div>
+</header>
+
+<div id="status-bar">
+  <div id="status-dot"></div>
+  <span id="status-text">Connecting to live feeds...</span>
+</div>
+
+<div class="grid">
+  <div class="card" id="card-BTC">
+    <div class="card-header">
+      <span class="asset-name">BTC/USD</span>
+      <span class="signal-badge inactive" id="badge-BTC">NO SIGNAL</span>
+    </div>
+    <div class="price-row">
+      <span class="price-label">Binance</span>
+      <span class="price-value" id="binance-BTC">—</span>
+    </div>
+    <div class="price-row">
+      <span class="price-label">Coinbase</span>
+      <span class="price-value" id="coinbase-BTC">—</span>
+    </div>
+    <div class="spread-section">
+      <div class="spread-row">
+        <span class="spread-label">Spread</span>
+        <span class="spread-value neutral" id="spread-BTC">—</span>
+      </div>
+      <div class="spread-row">
+        <span class="spread-label">Spread %</span>
+        <span class="spread-value neutral" id="spread-pct-BTC">—</span>
+      </div>
+      <div class="net-profit negative" id="net-BTC">Net Profit/Unit: —</div>
+    </div>
+  </div>
+
+  <div class="card" id="card-ETH">
+    <div class="card-header">
+      <span class="asset-name">ETH/USD</span>
+      <span class="signal-badge inactive" id="badge-ETH">NO SIGNAL</span>
+    </div>
+    <div class="price-row">
+      <span class="price-label">Binance</span>
+      <span class="price-value" id="binance-ETH">—</span>
+    </div>
+    <div class="price-row">
+      <span class="price-label">Coinbase</span>
+      <span class="price-value" id="coinbase-ETH">—</span>
+    </div>
+    <div class="spread-section">
+      <div class="spread-row">
+        <span class="spread-label">Spread</span>
+        <span class="spread-value neutral" id="spread-ETH">—</span>
+      </div>
+      <div class="spread-row">
+        <span class="spread-label">Spread %</span>
+        <span class="spread-value neutral" id="spread-pct-ETH">—</span>
+      </div>
+      <div class="net-profit negative" id="net-ETH">Net Profit/Unit: —</div>
+    </div>
+  </div>
+</div>
+
+<div id="log-section">
+  <h2>SIGNAL LOG</h2>
+  <div id="log-entries">
+    <div id="no-log">No signals detected yet. Monitoring live...</div>
+  </div>
+</div>
+
+<script>
+  const fmt = (n) => '$' + Number(n).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+
+  function updateClock() {
+    document.getElementById('clock').textContent = new Date().toUTCString().slice(17, 25) + ' UTC';
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  function updateCard(asset, data) {
+    const card   = document.getElementById('card-' + asset);
+    const badge  = document.getElementById('badge-' + asset);
+    const net    = document.getElementById('net-' + asset);
+    const spread = document.getElementById('spread-' + asset);
+    const spreadPct = document.getElementById('spread-pct-' + asset);
+
+    document.getElementById('binance-' + asset).textContent  = fmt(data.binance_price);
+    document.getElementById('coinbase-' + asset).textContent = fmt(data.coinbase_price);
+
+    spread.textContent    = fmt(data.spread);
+    spreadPct.textContent = data.spread_pct + '%';
+
+    const isPos = data.spread >= 0;
+    spread.className    = 'spread-value ' + (isPos ? 'positive' : 'negative');
+    spreadPct.className = 'spread-value ' + (isPos ? 'positive' : 'negative');
+
+    net.textContent = 'Net Profit/Unit: ' + fmt(data.net_profit_per_unit) + ' (' + data.net_profit_pct + '%)';
+
+    if (data.signal) {
+      card.classList.add('signal-active');
+      badge.textContent  = '⚡ SIGNAL';
+      badge.className    = 'signal-badge active';
+      net.className      = 'net-profit positive';
+      logSignal(asset, data);
+    } else {
+      card.classList.remove('signal-active');
+      badge.textContent = 'NO SIGNAL';
+      badge.className   = 'signal-badge inactive';
+      net.className     = 'net-profit negative';
+    }
+  }
+
+  const loggedSignals = new Set();
+
+  function logSignal(asset, data) {
+    const key = asset + '-' + Math.floor(Date.now() / 5000);
+    if (loggedSignals.has(key)) return;
+    loggedSignals.add(key);
+
+    const container = document.getElementById('log-entries');
+    const noLog     = document.getElementById('no-log');
+    if (noLog) noLog.remove();
+
+    const entry = document.createElement('div');
+    entry.className = 'log-entry signal';
+    const time = new Date().toISOString().slice(11, 19);
+    entry.textContent = `[${time}] ${asset}/USD — Signal detected. Net: ${fmt(data.net_profit_per_unit)} (${data.net_profit_pct}%) | Binance: ${fmt(data.binance_price)} → Coinbase: ${fmt(data.coinbase_price)}`;
+    container.prepend(entry);
+
+    if (container.children.length > 50) {
+      container.removeChild(container.lastChild);
+    }
+  }
+
+  async function fetchPrices() {
+    try {
+      const resp = await fetch('/api/prices');
+      const data = await resp.json();
+      updateCard('BTC', data.BTC);
+      updateCard('ETH', data.ETH);
+      document.getElementById('status-text').textContent = 'Live - Binance & Coinbase feeds active. Refreshing every 3s.';
+    } catch (e) {
+      document.getElementById('status-text').textContent = 'Connection error. Retrying...';
+    }
+  }
+
+  fetchPrices();
+  setInterval(fetchPrices, 3000);
+</script>
+
+</body>
+</html>
